@@ -153,25 +153,25 @@
           "os": "darwin",
           "arch": "amd64",
           "path": "binaries/hostlier-postgres-darwin-amd64",
-          "sha256": "c96e758a4c0b80d80a9002c2e9a3664807c3c7ecdc10c126db9722e38e1d13ac"
+          "sha256": "61e43526298ea7722015b659d96bacc96aebbc268739376ddf219526fbb9dc77"
         },
         {
           "os": "darwin",
           "arch": "arm64",
           "path": "binaries/hostlier-postgres-darwin-arm64",
-          "sha256": "4bd71d07456237abe476006081e3389d52a811d80d3525a737469fcf49088f85"
+          "sha256": "3865f9bf840b1813a76a604f6ab4e3608eb686e7ded62b01504df7d655a9ea3f"
         },
         {
           "os": "linux",
           "arch": "amd64",
           "path": "binaries/hostlier-postgres-linux-amd64",
-          "sha256": "ddf86bda5e782cf45fd5e5130ef9984ffa4709741b0106902c0e5e4888f8bfc5"
+          "sha256": "263848a17e94a572f18789b3b6ead3d4c0fbf6a9549082fba0efc5cda96fc0d1"
         },
         {
           "os": "linux",
           "arch": "arm64",
           "path": "binaries/hostlier-postgres-linux-arm64",
-          "sha256": "b19ccd6f2af62421898a4efc1b3bc7add287f54d402f93a16d4a3131db2f1c82"
+          "sha256": "dc3e27d36abb64f26e5c317d6bdad12251d7d6ae6fdae66a947443c55eaad71d"
         }
       ]
     },
@@ -211,25 +211,25 @@
           "os": "darwin",
           "arch": "amd64",
           "path": "binaries/hostlier-redis-darwin-amd64",
-          "sha256": "e113de2ac36437aeb8b318c7a8c7e7ef8672bf8c92dfd094c688310182381b7f"
+          "sha256": "0068b89b7cd06d3bab681935e76b16b630dc2e5ff110354758bb706f46df6c58"
         },
         {
           "os": "darwin",
           "arch": "arm64",
           "path": "binaries/hostlier-redis-darwin-arm64",
-          "sha256": "9d7160b1a77f96276a59f9b7673e7afcc326a3e6924241930a743dc814977f80"
+          "sha256": "1453341340de308a560a1ebffe9d7946c0ed319103200a546fa7ed01b7222588"
         },
         {
           "os": "linux",
           "arch": "amd64",
           "path": "binaries/hostlier-redis-linux-amd64",
-          "sha256": "abe5d2baf37df6110932d49a8ce8a8c4b7c0953363ed4059200584fdb3725430"
+          "sha256": "73416d9a9c1d16e6bd51b0925244252502b3ea5096527111b614bfe7538f725a"
         },
         {
           "os": "linux",
           "arch": "arm64",
           "path": "binaries/hostlier-redis-linux-arm64",
-          "sha256": "2c1b63a26a7cbceb97a3340ee39019bea7a8fb5b2723a485870b79b6ebb187ca"
+          "sha256": "95f92e577586513c7a571d26354fa71b35256408eb1927130f5a9b71eee6a106"
         }
       ]
     },
