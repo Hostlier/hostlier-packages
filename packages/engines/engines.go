@@ -14,10 +14,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 
-	"github.com/Usefused/hostlier-packages/internal/resources"
 	"github.com/Usefused/hostlier-packages/sdk/model"
+	"github.com/Usefused/hostlier-packages/internal/resources"
 	"github.com/Usefused/hostlier-packages/sdk/packagekit"
 	"github.com/Usefused/hostlier-packages/sdk/workflow"
 )
@@ -78,6 +79,14 @@ func (p Package) validate(req workflow.Request) (Config, error) {
 	}
 	if c.Mode == "new-instance" { // Route local instance creation through the owned runtime manager.
 		return c, validateLocal(req, c)
+	}
+	// An omitted PostgreSQL name is scoped to this retained workflow identity.
+	// Explicit names remain available when database identity must outlive an app rename.
+	if p.Engine == "postgres" && c.Mode == "new-database" && c.Database == "" {
+		if req.Step.Phase != "" {
+			return c, errors.New("derived postgres database requires a retained workflow step")
+		}
+		c.Database = identity(req)
 	}
 	return c, p.validateExisting(req, c)
 }
@@ -157,9 +166,19 @@ func (p Package) plan(ctx context.Context, req workflow.Request, c Config) (work
 			return workflow.Prepared{}, err
 		}
 	}
+	if p.Engine == "postgres" && c.Mode == "new-database" {
+		if creds.Database != "app" && creds.Database != c.Database {
+			return workflow.Prepared{}, errors.New("previous postgres database differs from reviewed configuration")
+		}
+		creds.Database = c.Database
+	}
 	value := payload{Fingerprint: fingerprint(p.Engine, req), Credentials: creds}
 	raw, _ := json.Marshal(value)
-	return workflow.Prepared{Digest: value.Fingerprint, Summary: []string{"Provision owned " + p.Engine + " access; retain data on app deletion"}, Payload: raw}, nil
+	summary := "Provision owned " + p.Engine + " access; retain data on app deletion"
+	if p.Engine == "postgres" && c.Mode == "new-database" {
+		summary = "Provision PostgreSQL database " + c.Database + " with an owned role; retain data on app deletion"
+	}
+	return workflow.Prepared{Digest: value.Fingerprint, Summary: []string{summary}, Payload: raw}, nil
 }
 
 // manager preserves the server state root for owner-scoped network identities.
@@ -230,7 +249,16 @@ func (p Package) localApply(ctx context.Context, req workflow.Request, c Config,
 func enrich(outputs map[string]string, c model.ResourceCredentials) {
 	u, _ := url.Parse(outputs["url"])
 	outputs["host"] = u.Hostname()
-	outputs["port"] = u.Port()
+	port := u.Port()
+	if port == "" {
+		switch u.Scheme {
+		case "postgres", "postgresql":
+			port = "5432"
+		case "redis", "rediss":
+			port = "6379"
+		}
+	}
+	outputs["port"] = port
 	outputs["username"] = c.Username
 	outputs["password"] = c.Password
 	outputs["database"] = c.Database
@@ -238,8 +266,8 @@ func enrich(outputs map[string]string, c model.ResourceCredentials) {
 
 // connection requires verified TLS and rejects competing private aliases.
 func connection(engine string, req workflow.Request) (*url.URL, error) {
-	raw := req.Secrets["connection"]
-	other := req.Inputs["connection"]
+	raw := strings.TrimSpace(req.Secrets["connection"])
+	other := strings.TrimSpace(req.Inputs["connection"])
 	if raw != "" && other != "" { // Reject the operation: connection alias is ambiguous.
 		return nil, errors.New("connection alias is ambiguous")
 	}
@@ -282,6 +310,9 @@ func validatePrepared(req workflow.Request, c Config, p payload) error {
 	if err != nil || len(password) != 32 || p.Credentials.Username != expected { // Reject the operation: invalid protected engine credentials.
 		return errors.New("invalid protected engine credentials")
 	}
+	if c.Mode == "new-database" && p.Credentials.Database != c.Database {
+		return errors.New("prepared postgres database differs from reviewed configuration")
+	}
 	return nil
 }
 
@@ -323,26 +354,68 @@ func validatePostgresMode(c Config) error {
 
 // validateConnectionTLS limits accepted URLs to verified engine protocols.
 func validateConnectionTLS(engine string, u *url.URL) error {
-	if engine == "postgres" { // Reject the operation: postgres connection requires sslmode=verify-full.
-		if (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Query().Get("sslmode") != "verify-full" { // Reject the operation: postgres connection requires sslmode=verify-full.
-			return errors.New("postgres connection requires sslmode=verify-full")
+	// PostgreSQL connections must use postgres/postgresql schemes with verified TLS.
+	if engine == "postgres" {
+		// Reject non-PostgreSQL schemes before normalizing query options.
+		if u.Scheme != "postgres" && u.Scheme != "postgresql" {
+			return errors.New("postgres connection requires postgres or postgresql URL")
 		}
 		return validatePostgresQuery(u)
 	}
-	if u.Scheme != "rediss" { // Reject the operation: redis connection requires rediss verified TLS.
+	// Reject the operation: redis connection requires rediss verified TLS.
+	if u.Scheme != "rediss" {
 		return errors.New("redis connection requires rediss verified TLS")
 	}
 	return nil
 }
 
-// validatePostgresQuery rejects overrides that could retain administrative identity in app URLs.
+// validatePostgresQuery enforces verified TLS (defaulting omitted sslmode to verify-full) and permits only safe query options.
 func validatePostgresQuery(u *url.URL) error {
-	// Only transport mode and bounded connection timing are meaningful URL options here.
-	for key := range u.Query() {
-		// Provider credentials, host overrides and local certificate paths are not app configuration.
-		if key != "sslmode" && key != "connect_timeout" {
-			return errors.New("postgres URL contains unsupported connection options; use private caCertificatePEM for trust")
+	query, err := url.ParseQuery(u.RawQuery)
+	// Malformed query strings cannot be safely normalized or passed to pgx.
+	if err != nil {
+		return errors.New("postgres URL contains invalid connection options")
+	}
+	// Check each query option against the safe allowlist before normalizing defaults.
+	for key, values := range query {
+		// Validate uniqueness and allowed values for every supplied parameter.
+		if err := validatePostgresQueryParam(key, values); err != nil {
+			return err
 		}
+	}
+	// Default omitted sslmode to verify-full so verified TLS is always enforced without extra boilerplate.
+	if !query.Has("sslmode") {
+		query.Set("sslmode", "verify-full")
+		u.RawQuery = query.Encode()
+	}
+	return nil
+}
+
+// validatePostgresQueryParam allows only verified TLS, required channel binding, connection timeout, and application_name.
+func validatePostgresQueryParam(key string, values []string) error {
+	// Duplicate options can make the provider and Hostlier choose different values.
+	if len(values) != 1 {
+		return errors.New("postgres URL contains duplicate connection options")
+	}
+	// Permit only verified TLS and harmless non-authoritative connection metadata.
+	switch key {
+	// Require full CA and hostname verification when sslmode is specified.
+	case "sslmode":
+		// Reject disable, allow, prefer, require, and verify-ca to prevent downgrade or MITM attacks.
+		if values[0] != "verify-full" {
+			return errors.New("postgres connection requires sslmode=verify-full")
+		}
+	// Allow strict SCRAM channel binding as used by managed PostgreSQL providers.
+	case "channel_binding":
+		// Reject relaxed or disabled channel binding.
+		if values[0] != "require" {
+			return errors.New("postgres channel binding must be required")
+		}
+	// Connection timeout and application_name cannot override credentials, host, or local files.
+	case "connect_timeout", "application_name":
+	// Reject credential, host, file-path, and session-option overrides.
+	default:
+		return errors.New("postgres URL contains unsupported connection options; use private caCertificatePEM for trust")
 	}
 	return nil
 }

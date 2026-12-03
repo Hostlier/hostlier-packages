@@ -152,26 +152,26 @@
         {
           "os": "darwin",
           "arch": "amd64",
-          "url": "https://api.github.com/repos/Hostlier/hostlier-packages/releases/assets/692921301",
-          "sha256": "b26ffbc34caf2e95f20223642e34e14c0572f548ef76eda821b8babb56788dfe"
+          "path": "binaries/hostlier-postgres-darwin-amd64",
+          "sha256": "0d94ba209e61d8ce4fbaf635f370990bedc8c596e81203e4505970340ba51d58"
         },
         {
           "os": "darwin",
           "arch": "arm64",
-          "url": "https://api.github.com/repos/Hostlier/hostlier-packages/releases/assets/692921403",
-          "sha256": "feec9c82c709ae59275ea25677939a25c0599c2fb81838ac2be9fc5ba55b4b90"
+          "path": "binaries/hostlier-postgres-darwin-arm64",
+          "sha256": "7c2307a316eda8b72965e1504afc33252b3a7987f7af44c1fe82ea2926e400b2"
         },
         {
           "os": "linux",
           "arch": "amd64",
-          "url": "https://api.github.com/repos/Hostlier/hostlier-packages/releases/assets/692921417",
-          "sha256": "0bf1690d031a4c482c2b793ff67a910fc305d0875c348279454acb0882ee58a3"
+          "path": "binaries/hostlier-postgres-linux-amd64",
+          "sha256": "7746114673fe8b34e802f31ca2966d0ecaba3995c58583fb10b7f1d2c92e1eed"
         },
         {
           "os": "linux",
           "arch": "arm64",
-          "url": "https://api.github.com/repos/Hostlier/hostlier-packages/releases/assets/692921424",
-          "sha256": "89f4cd68eedfe6e31c58072e4c730f7601c151584117f37a88a8e288b5f24055"
+          "path": "binaries/hostlier-postgres-linux-arm64",
+          "sha256": "83bfbd8a668a3066a9560adfd244d44bdb52627a094c7b3eceb6d35c18ccdd46"
         }
       ]
     },
