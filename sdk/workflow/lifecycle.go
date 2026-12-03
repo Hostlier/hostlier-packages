@@ -1,6 +1,13 @@
 package workflow
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrNotStarted indicates that Apply failed before causing external side effects
+// or after confirming a clean rollback, allowing the controller to release its lock.
+var ErrNotStarted = errors.New("package execution failed before creating external effects")
 
 // InspectStatus describes authoritative observations without authorizing a mutation.
 type InspectStatus string
